@@ -1,0 +1,130 @@
+ #include <Keypad.h>
+#include <Servo.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+//-------------------- oled display setup bhako xw---------- >>>>>>>>
+// ---------------------Width, Height, & reset pin (-1 if no reset pin used) hunxa------->>>>>>>>>>
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_RESET -1
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
+// --------------------- Keypad SETUP gareko-------------- >>>>>>>>>>>>>>>>>>
+const byte ROWS = 4; 
+const byte COLS = 4; 
+
+char keys[ROWS][COLS] = {
+  {'1','2','3','A'},
+  {'4','5','6','B'},
+  {'7','8','9','C'},
+  {'*','0','#','D'}
+};
+
+byte rowPins[ROWS] = {9, 8, 7, 6};
+byte colPins[COLS] = {5, 4, 3, 2};
+
+Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
+
+// ------------------ Password System -------------- 
+// ----------------- password yaha banaune ---------------- 
+char correctPass[] = "ADD0";  
+char input[5];                 
+int Index = 0; 
+int attemptCounter = 0;
+
+// --- Servo ---
+Servo myServo;
+int lockedPos = 0;    
+int unlockedPos = 90;
+
+// --- Pins ---
+int red = 12;
+int green = 11;
+int buzz = 13;
+
+// === Helper Function to show text on OLED ===
+void showText(String line1, String line2 = "") {
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+  display.setCursor(0,0);
+  display.println(line1);
+  if (line2 != "") {
+    display.setCursor(0,16);
+    display.println(line2);
+  }
+  display.display();
+}
+
+void setup() {
+  // OLED Init
+  if(!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { 
+    for(;;); // Don’t proceed if OLED not found
+  }
+  display.clearDisplay();
+  showText("System Ready", "Enter Password");
+
+  // ------Servo hune -----
+  myServo.attach(10);    
+  myServo.write(lockedPos);
+
+  //----------- Pinmodes save garne -----
+  pinMode(red , OUTPUT);
+  pinMode(green , OUTPUT);
+  pinMode(buzz , OUTPUT);
+}
+
+void loop() {
+  char key = keypad.getKey();
+
+  if (key) {
+    // ----------------Show pressed key (key kun kun press bhako xw dekhaune)-----------
+    showText("Key pressed:", String(key));
+
+    if (key == '#') {  
+      input[Index] = '\0';  
+      delay(500);
+      if (strcmp(input, correctPass) == 0) {
+        showText("Password", "Correct!");
+        myServo.write(unlockedPos);
+        digitalWrite(green , HIGH);
+        delay(5000);             
+        attemptCounter = 0;
+        myServo.write(lockedPos);  
+        digitalWrite(green , LOW);
+        showText("Locked Again");
+      } else {
+        showText("Wrong", "Password!");
+        digitalWrite(red , HIGH);
+        digitalWrite(buzz, HIGH);
+        delay(3000);
+        digitalWrite(red , LOW);
+        digitalWrite(buzz, LOW);
+        attemptCounter++;
+      }
+
+      if (attemptCounter >= 3) {
+        showText("SYSTEM LOCKED", "Wait...");
+        digitalWrite(red , HIGH);
+        digitalWrite(buzz, HIGH);
+        myServo.write(lockedPos);
+        delay(8000);
+        digitalWrite(red , LOW);
+        digitalWrite(buzz, LOW);
+        attemptCounter = 0; // reset after lockout
+      }
+      Index = 0;  
+    } 
+    else if (key == '*') {  
+      Index = 0;
+      showText("Input Cleared");
+    } 
+    else {  
+      if (Index < 4) {      
+        input[Index] = key; 
+        Index++;
+      }
+    }
+  }
+}
